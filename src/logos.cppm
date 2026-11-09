@@ -15,24 +15,20 @@ public:
   ~Logger() = default;
 
   Severity get_severity() { return severity_; };
-  void constexpr set_severity(const Severity severity) {
-    severity_ = severity;
-  };
-  constexpr void set_severity_debug() { severity_ = Severity::DEBUG; }
-  constexpr void set_sevirity_info() { severity_ = Severity::INFO; }
-  constexpr void set_severity_warning() { severity_ = Severity::WARNING; }
-  constexpr void set_severity_error() { severity_ = Severity::ERROR; }
+  void set_severity(const Severity severity) { severity_ = severity; };
+  void set_severity_debug() { severity_ = Severity::DEBUG; }
+  void set_severity_info() { severity_ = Severity::INFO; }
+  void set_severity_warning() { severity_ = Severity::WARNING; }
+  void set_severity_error() { severity_ = Severity::ERROR; }
 
-  constexpr void debug(const char *message) {
+  void debug(std::string_view message) {
     log_message_(message, Severity::DEBUG);
   }
-  constexpr void info(const char *message) {
-    log_message_(message, Severity::INFO);
-  }
-  constexpr void warning(const char *message) {
+  void info(std::string_view message) { log_message_(message, Severity::INFO); }
+  void warning(std::string_view message) {
     log_message_(message, Severity::WARNING);
   }
-  constexpr void error(const char *message) {
+  void error(std::string_view message) {
     log_message_(message, Severity::ERROR);
   }
 
@@ -57,11 +53,14 @@ private:
     }
   }
 
-  constexpr void log_message_(const char *message, Severity level) {
+  constexpr void log_message_(std::string_view message, Severity level) {
     if (std::to_underlying(severity_) <= std::to_underlying(level)) {
-      const std::string timestamp = get_timestamp();
-      term_sink_.write(timestamp);
-      term_sink_.write(" - ");
+      if (const auto timestamp_opt = get_timestamp();
+          timestamp_opt.has_value()) {
+        const std::string_view timestamp = timestamp_opt.value();
+        term_sink_.write(timestamp);
+        term_sink_.write(" - ");
+      }
 
       term_sink_.set_fg_color_from_severity(level);
       term_sink_.write(get_severity_string(level));
@@ -69,13 +68,13 @@ private:
 
       term_sink_.write(" - ");
       term_sink_.write(message);
-      term_sink_.write_new_line();
+      term_sink_.write_new_line_char();
 
       term_sink_.flush();
     }
   }
 
-  std::string get_timestamp() {
+  std::optional<std::string> get_timestamp() {
     const auto now = std::chrono::system_clock::now();
     const auto time = std::chrono::system_clock::to_time_t(now);
     const auto local_time = std::localtime(&time);
@@ -87,7 +86,7 @@ private:
     if (n_written != 0) {
       return std::string(buffer);
     } else {
-      return std::string("");
+      return std::nullopt;
     }
   }
 };
