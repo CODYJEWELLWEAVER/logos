@@ -33,6 +33,9 @@
 *.a
 *.lib
 
+# Pre-compiled module
+*.pcm
+
 # Executables
 *.exe
 *.out
@@ -66,3 +69,6 @@ vcpkg_installed/
 # test output & cache
 Testing/
 .cache/
+
+# LSP
+compile_commands.json
