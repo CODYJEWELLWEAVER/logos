@@ -1,2 +1,7 @@
-BasedOnStyle: LLVM
+BasedOnStyle: GNU
 ColumnLimit: 80
+SpaceBeforeParens: ControlStatements
+PenaltyReturnTypeOnItsOwnLine: 100000
+AllowShortFunctionsOnASingleLine: All
+BreakAfterReturnType: Automatic
+BreakBeforeBraces: Allman
