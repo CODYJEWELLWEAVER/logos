@@ -20,6 +20,8 @@ public:
                               Severity severity = Severity::INFO,
                               bool thread_safe = false)
   {
+    static std::mutex mutex;
+    std::lock_guard<std::mutex> lock_guard{ mutex };
 
     // TODO: investigate why system_encoded_string does not work
     static Logger instance_
