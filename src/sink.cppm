@@ -14,10 +14,9 @@ public:
   ~TerminalSink() = default;
 
   void write(std::string_view msg) { std::clog.write(msg.data(), msg.size()); }
-  void write_new_line_char() { std::clog.put('\n'); }
   void flush() { std::clog.flush(); }
 
-  void set_fg_color(const ANSIForegroundColor color)
+  void set_fg_color(const ANSIForegroundColor &color)
   {
     this->write(std::format("\033[{}m", color.code));
   }
@@ -46,10 +45,6 @@ public:
       break;
     }
   }
-
-private:
-  static constexpr std::string begin_esc_ = std::string("\033[");
-  static constexpr std::string end_esc_ = std::string("m");
 };
 
 class FileSink
@@ -57,12 +52,11 @@ class FileSink
 public:
   explicit FileSink(std::filesystem::path file_path,
                     std::ios_base::openmode open_flags)
-      : ofstream_(std::ofstream(file_path, open_flags)) {};
+      : ofstream_(std::ofstream(file_path, open_flags)) {}
 
   bool is_ok() { return ofstream_.is_open() && !ofstream_.fail(); }
 
   void write(std::string_view msg) { ofstream_.write(msg.data(), msg.size()); }
-  void write_new_line_char() { ofstream_.put('\n'); }
   void flush() { ofstream_.flush(); }
 
 private:

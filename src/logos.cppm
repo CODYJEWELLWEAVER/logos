@@ -8,22 +8,17 @@ export import :Severity;
 namespace logos
 {
 
+// NOTE: default behaviour is to truncate the log file.
 export struct Config
 {
-  Config(std::optional<std::filesystem::path> log_file_path = std::nullopt,
-         std::ios_base::openmode log_file_flags
-         = std::ios_base::app | std::ios_base::trunc,
-         Severity severity = Severity::INFO, bool thread_safe = false)
-      : log_file_path(log_file_path), severity(severity),
-        thread_safe(thread_safe), log_file_flags(log_file_flags) {};
-
-  std::optional<std::filesystem::path> log_file_path;
-  Severity severity;
-  bool thread_safe;
-  std::ios_base::openmode log_file_flags;
+  std::optional<std::filesystem::path> log_file_path = std::nullopt;
+  std::ios_base::openmode log_file_flags
+      = std::ios_base::out | std::ios_base::trunc;
+  Severity severity = Severity::INFO;
+  bool thread_safe = false;
 };
 
-// TODO:: remove ANSI codes if redirected
+// TODO: remove ANSI codes if redirected
 export class Logger
 {
 public:
@@ -31,27 +26,27 @@ public:
    * Only creates the logger instance once. Can be called again with no supplied
    * arguments to retrieve the logger in new contexts.
    */
-  static Logger &get_instance(Config config = Config())
+  static Logger &get_instance(Config config = Config{})
   {
-    static std::mutex mutex;
-    std::lock_guard<std::mutex> lock_guard{ mutex };
-
     static Logger instance_ = Logger(config);
     return instance_;
   }
 
-  Severity get_severity()
+  Logger(const Logger &) = delete;
+  Logger &operator=(const Logger &) = delete;
+
+  Severity get_severity() const
   {
     const auto lock = acquire_unique_lock_();
 
     return severity_;
-  };
+  }
   void set_severity(Severity severity)
   {
     const auto lock = acquire_unique_lock_();
 
     severity_ = severity;
-  };
+  }
   void set_severity_debug() { set_severity(Severity::DEBUG); }
   void set_severity_info() { set_severity(Severity::INFO); }
   void set_severity_warning() { set_severity(Severity::WARNING); }
@@ -81,19 +76,12 @@ public:
 private:
   Logger(const Config config)
       : thread_safe_(config.thread_safe), term_sink_(TerminalSink()),
-        file_sink_(std::nullopt), severity_(config.severity)
-  {
-    if (config.log_file_path.has_value())
-    {
-
-      file_sink_ = std::optional{ FileSink(config.log_file_path.value(),
-                                           config.log_file_flags) };
-    }
-    else
-    {
-      file_sink_ = std::nullopt;
-    }
-  };
+        file_sink_(config.log_file_path.has_value()
+                       ? std::optional<FileSink>{ std::in_place,
+                                                  *config.log_file_path,
+                                                  config.log_file_flags }
+                       : std::nullopt),
+        severity_(config.severity) {}
 
   ~Logger() = default;
 
@@ -103,9 +91,9 @@ private:
   std::optional<FileSink> file_sink_;
   Severity severity_;
 
-  [[no_unique_address]] std::mutex mutex_;
+  [[no_unique_address]] mutable std::mutex mutex_;
 
-  [[nodiscard]] std::unique_lock<std::mutex> acquire_unique_lock_()
+  [[nodiscard]] std::unique_lock<std::mutex> acquire_unique_lock_() const
   {
     std::unique_lock<std::mutex> lock{ mutex_, std::defer_lock };
     if (thread_safe_)
@@ -117,39 +105,36 @@ private:
 
   static constexpr std::string_view separator_{ " - " };
 
-  constexpr const char *get_severity_string_(Severity level)
+  static constexpr const char *get_severity_string_(Severity level)
   {
-    using enum Severity;
     switch (level)
     {
-    case DEBUG:
+    case Severity::DEBUG:
       return "D";
-    case INFO:
+    case Severity::INFO:
       return "I";
-    case WARNING:
+    case Severity::WARNING:
       return "W";
-    case ERROR:
+    case Severity::ERROR:
       return "E";
     }
   }
 
-  std::string get_pretty_filename_(std::string file_name)
+  static std::string get_pretty_filename_(std::string_view file_name)
   {
     std::filesystem::path pretty_file_name
         = std::filesystem::path(file_name).filename();
     return pretty_file_name.string();
   }
 
-  void log_message_(std::string_view message, const Severity level,
+  void log_message_(std::string_view message, Severity level,
                     const std::source_location &src_location)
   {
-    std::unique_lock<std::mutex> lock{ mutex_, std::defer_lock };
-    if (thread_safe_)
-      lock.lock();
+    const auto lock = acquire_unique_lock_();
 
     if (severity_ <= level)
     {
-      const std::string severity = get_severity_string_(level);
+      const std::string_view severity = get_severity_string_(level);
       term_sink_.set_fg_color_from_severity(level);
       term_sink_.write(severity);
       term_sink_.reset_fg_color();
@@ -179,14 +164,15 @@ private:
       if (file_sink_.has_value() && file_sink_.value().is_ok())
       {
         FileSink &f_sink = file_sink_.value();
-        std::string file_formatted_message = severity + message_with_stats;
+        const std::string file_formatted_message
+            = std::format("{}{}", severity, message_with_stats);
         f_sink.write(file_formatted_message);
         f_sink.flush();
       }
     }
   }
 
-  std::string get_timestamp_()
+  static std::string get_timestamp_()
   {
     try
     {
