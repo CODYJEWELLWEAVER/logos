@@ -19,8 +19,7 @@ public:
 
   void set_fg_color(const ANSIForegroundColor color)
   {
-    const std::string color_code = begin_esc_ + color.code + end_esc_;
-    this->write(color_code);
+    this->write(std::format("\033[{}m", color.code));
   }
 
   void reset_fg_color() { set_fg_color(DefaultColor); }
@@ -56,10 +55,8 @@ private:
 class FileSink
 {
 public:
-  explicit FileSink(std::string_view file_path)
-      : ofstream_(std::ofstream(file_path.data(), open_flags)) {};
-
-  explicit FileSink(std::filesystem::path file_path)
+  explicit FileSink(std::filesystem::path file_path,
+                    std::ios_base::openmode open_flags)
       : ofstream_(std::ofstream(file_path, open_flags)) {};
 
   bool is_ok() { return ofstream_.is_open() && !ofstream_.fail(); }
@@ -70,7 +67,6 @@ public:
 
 private:
   std::ofstream ofstream_;
-  static constexpr auto open_flags = std::ios_base::out | std::ios_base::trunc;
 };
 
 } // namespace logos

@@ -13,9 +13,4 @@ export enum class Severity
   ERROR
 };
 
-constexpr auto operator<=>(const Severity l0, const Severity l1)
-{
-  return std::to_underlying(l0) <=> std::to_underlying(l1);
-}
-
 } // namespace logos

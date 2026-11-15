@@ -3,8 +3,9 @@ import std;
 
 int main()
 {
-  auto log_path = std::filesystem::path("example.log");
-  auto &logger = logos::Logger::get_instance(log_path);
+  const auto log_path = std::filesystem::path("example.log");
+  const auto log_config = logos::Config(log_path);
+  auto &logger = logos::Logger::get_instance(log_config);
 
   logger.set_severity(logos::Severity::DEBUG);
 

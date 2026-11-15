@@ -8,42 +8,47 @@ export import :Severity;
 namespace logos
 {
 
+export struct Config
+{
+  Config(std::optional<std::filesystem::path> log_file_path = std::nullopt,
+         std::ios_base::openmode log_file_flags
+         = std::ios_base::app | std::ios_base::trunc,
+         Severity severity = Severity::INFO, bool thread_safe = false)
+      : log_file_path(log_file_path), severity(severity),
+        thread_safe(thread_safe), log_file_flags(log_file_flags) {};
+
+  std::optional<std::filesystem::path> log_file_path;
+  Severity severity;
+  bool thread_safe;
+  std::ios_base::openmode log_file_flags;
+};
+
+// TODO:: remove ANSI codes if redirected
 export class Logger
 {
 public:
   /*
-   * Idempotent, only initializes the logger once. Can be called with no
-   * parameters after the initial call.
+   * Only creates the logger instance once. Can be called again with no supplied
+   * arguments to retrieve the logger in new contexts.
    */
-  static Logger &get_instance(std::optional<std::filesystem::path> log_path
-                              = std::nullopt,
-                              Severity severity = Severity::INFO,
-                              bool thread_safe = false)
+  static Logger &get_instance(Config config = Config())
   {
     static std::mutex mutex;
     std::lock_guard<std::mutex> lock_guard{ mutex };
 
-    // TODO: investigate why system_encoded_string does not work
-    static Logger instance_
-        = log_path.has_value()
-              ? Logger(log_path.value().string(), severity, thread_safe)
-              : Logger(severity, thread_safe);
+    static Logger instance_ = Logger(config);
     return instance_;
   }
 
   Severity get_severity()
   {
-    std::unique_lock<std::mutex> lock{ mutex_, std::defer_lock };
-    if (thread_safe_)
-      lock.lock();
+    const auto lock = acquire_unique_lock_();
 
     return severity_;
   };
-  void set_severity(const Severity severity)
+  void set_severity(Severity severity)
   {
-    std::unique_lock<std::mutex> lock{ mutex_, std::defer_lock };
-    if (thread_safe_)
-      lock.lock();
+    const auto lock = acquire_unique_lock_();
 
     severity_ = severity;
   };
@@ -74,18 +79,19 @@ public:
   }
 
 private:
-  Logger(Severity severity = Severity::INFO, bool thread_safe = false)
-      : thread_safe_(thread_safe), term_sink_(TerminalSink()),
-        file_sink_(std::nullopt), severity_(severity) {};
-
-  Logger(std::string_view file_path, Severity severity = Severity::INFO,
-         bool thread_safe = false)
-      : thread_safe_(thread_safe), term_sink_(TerminalSink()),
-        file_sink_(std::optional{ FileSink(file_path) }), severity_(severity)
+  Logger(const Config config)
+      : thread_safe_(config.thread_safe), term_sink_(TerminalSink()),
+        file_sink_(std::nullopt), severity_(config.severity)
   {
-    if (!file_sink_.value().is_ok())
+    if (config.log_file_path.has_value())
     {
-      this->error("Could not create file sink, logging to terminal only.");
+
+      file_sink_ = std::optional{ FileSink(config.log_file_path.value(),
+                                           config.log_file_flags) };
+    }
+    else
+    {
+      file_sink_ = std::nullopt;
     }
   };
 
@@ -93,14 +99,23 @@ private:
 
   const bool thread_safe_;
   TerminalSink term_sink_;
+
   std::optional<FileSink> file_sink_;
   Severity severity_;
+
   [[no_unique_address]] std::mutex mutex_;
 
+  [[nodiscard]] std::unique_lock<std::mutex> acquire_unique_lock_()
+  {
+    std::unique_lock<std::mutex> lock{ mutex_, std::defer_lock };
+    if (thread_safe_)
+    {
+      lock.lock();
+    }
+    return lock;
+  }
+
   static constexpr std::string_view separator_{ " - " };
-  static constexpr std::string timestamp_format_{ "%F : %T" };
-  static constexpr std::size_t timestamp_size_
-      = std::size("yyyy-mm-dd : hh:mm:ss");
 
   constexpr const char *get_severity_string_(Severity level)
   {
@@ -143,15 +158,25 @@ private:
       const std::string file_name
           = get_pretty_filename_(src_location.file_name());
       const std::string line_num = std::to_string(src_location.line());
-      const std::string col_num = std::to_string(src_location.column());
-      const std::string message_with_stats
-          = separator_ + timestamp + separator_ + file_name + separator_
-            + line_num + ":" + col_num + separator_ + message + "\n";
+      const std::string source_info = std::format("{}:{}", file_name, line_num);
+
+      std::string message_with_stats;
+      if (!timestamp.empty())
+      {
+        message_with_stats
+            = std::format("{}{}{}{}{}{}\n", separator_, timestamp, separator_,
+                          source_info, separator_, message);
+      }
+      else
+      {
+        message_with_stats = std::format("{}{}{}{}\n", separator_, source_info,
+                                         separator_, message);
+      }
 
       term_sink_.write(message_with_stats);
       term_sink_.flush();
 
-      if (file_sink_.has_value())
+      if (file_sink_.has_value() && file_sink_.value().is_ok())
       {
         FileSink &f_sink = file_sink_.value();
         std::string file_formatted_message = severity + message_with_stats;
@@ -163,21 +188,18 @@ private:
 
   std::string get_timestamp_()
   {
-    const auto now = std::chrono::system_clock::now();
-    const auto time = std::chrono::system_clock::to_time_t(now);
-    const auto local_time = std::localtime(&time);
-
-    char buffer[timestamp_size_] = {};
-    const std::size_t n_written = std::strftime(
-        buffer, timestamp_size_, timestamp_format_.c_str(), local_time);
-
-    if (n_written != 0)
+    try
     {
-      return std::string(buffer);
+      const std::chrono::zoned_time now{
+        std::chrono::current_zone(),
+        std::chrono::floor<std::chrono::milliseconds>(
+            std::chrono::system_clock::now())
+      };
+      return std::format("{:%F : %T}", now);
     }
-    else
+    catch (const std::runtime_error &ex)
     {
-      return std::string("");
+      return {};
     }
   }
 };
