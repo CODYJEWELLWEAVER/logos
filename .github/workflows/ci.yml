@@ -1,0 +1,48 @@
+# CI for logos: verify that both CMake presets (GCC and Clang) configure, build
+# and run with C++26 and standard library module imports (`import std`).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    name: Build with ${{ matrix.compiler }}
+    runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # gcc/clang++ are pinned to specific versions here so the CI matrix
+          # stays deterministic even if the runner image's defaults change.
+          # The -DCMAKE_CXX_COMPILER override below replaces the compiler the
+          # preset selects; everything else comes from the preset.
+          - preset: gcc
+            compiler: g++-15
+            apt-package: g++-15
+          - preset: clang
+            compiler: clang++-20
+            apt-package: clang-20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Install toolchain (${{ matrix.apt-package }})
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build ${{ matrix.apt-package }}
+
+      # CMake 4.5+ is needed for GCC `import std` support.
+      - name: Install CMake
+        run: python3 -m pip install --break-system-packages cmake
+
+      - name: Configure (${{ matrix.preset }})
+        run: cmake --preset ${{ matrix.preset }} -DCMAKE_CXX_COMPILER=${{ matrix.compiler }}
+
+      - name: Build (${{ matrix.preset }})
+        run: cmake --build --preset ${{ matrix.preset }}
+
+      - name: Run example (${{ matrix.preset }})
+        run: ./build/${{ matrix.preset }}/example

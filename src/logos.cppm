@@ -2,7 +2,8 @@ export module logos;
 
 import std;
 
-import :Sink;
+export import :Sink;
+export import :Color;
 export import :Severity;
 
 namespace logos

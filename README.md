@@ -16,18 +16,28 @@ It writes severity-colored, timestamped messages to the terminal (`std::clog`) a
 
 ## Requirements
 
-- **Compiler:** clang with `import std` support (development used clang 23)
-- **CMake:** 3.30 or newer (the project uses the experimental `CMAKE_CXX_IMPORT_STD` feature)
+- **Compilers:** GCC 15+ or Clang 18.1.2+ (`import std` support; CMake needs a
+  matching toolchain — see the note below). CI checks both in `.github/workflows/ci.yml`.
+- **CMake:** 4.5 or newer (3.30–4.4 also work through the experimental
+  `CMAKE_EXPERIMENTAL_CXX_IMPORT_STD` gate)
+- **Build tool:** Ninja (module builds are Ninja-only)
 - **Standard:** C++26 (`CMAKE_CXX_STANDARD_REQUIRED` is set)
 
-> The `CMakeLists.txt` pins the compiler to `clang++` at configure time. If configuring fails on the import-std feature ID, update the `CMAKE_EXPERIMENTAL_CXX_IMPORT_STD` UUID for your CMake version.
+> On CMake 3.30–4.4, `import std` is experimental and enabled by the
+> UUID in `CMAKE_EXPERIMENTAL_CXX_IMPORT_STD` (`CMakeLists.txt`); if configuring
+> fails on that ID, update the UUID for your CMake version. CMake 4.5+ supports
+> `import std` natively and ignores that setting. GCC's `libstdc++.modules.json`
+> must ship a working module manifest — on Ubuntu that is true from 26.04 on.
 
 ## Building
 
+Configure and build with one of the presets (`cmake --list-presets` shows them).
+Each preset builds in its own `build/<preset>` directory:
+
 ```sh
-cmake -S . -B build
-cmake --build build
-./build/example
+cmake --preset gcc && cmake --build --preset gcc     # GCC
+cmake --preset clang && cmake --build --preset clang # Clang
+./build/gcc/example
 ```
 
 This builds the `logos` static library and the `example` target.
