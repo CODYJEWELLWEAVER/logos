@@ -1,11 +1,9 @@
-export module logos:Severity;
-
-import std;
+#pragma once
 
 namespace logos
 {
 
-export enum class Severity
+enum class Severity
 {
   DEBUG,
   INFO,

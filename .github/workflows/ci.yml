@@ -1,5 +1,5 @@
-# CI for logos: verify that both CMake presets (GCC and Clang) configure, build
-# and run with C++26 and standard library module imports (`import std`).
+# CI for logos: verify that both CMake presets (GCC and Clang) configure, build,
+# pass CTest (header, module, and mixed header+module), and run the examples.
 name: CI
 
 on:
@@ -9,16 +9,15 @@ on:
 
 jobs:
   build:
-    name: Build with ${{ matrix.compiler }}
+    name: Build & test (${{ matrix.compiler }})
     runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
         include:
-          # gcc/clang++ are pinned to specific versions here so the CI matrix
-          # stays deterministic even if the runner image's defaults change.
-          # The -DCMAKE_CXX_COMPILER override below replaces the compiler the
-          # preset selects; everything else comes from the preset.
+          # Compilers are pinned so CI stays deterministic even if runner
+          # image defaults change; -DCMAKE_CXX_COMPILER overrides only the
+          # compiler while keeping the rest of the CMake preset intact.
           - preset: gcc
             compiler: g++-15
             apt-package: g++-15
@@ -34,7 +33,6 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ninja-build ${{ matrix.apt-package }}
 
-      # CMake 4.5+ is needed for GCC `import std` support.
       - name: Install CMake
         run: python3 -m pip install --break-system-packages cmake
 
@@ -44,5 +42,10 @@ jobs:
       - name: Build (${{ matrix.preset }})
         run: cmake --build --preset ${{ matrix.preset }}
 
-      - name: Run example (${{ matrix.preset }})
-        run: ./build/${{ matrix.preset }}/example
+      - name: Test (${{ matrix.preset }})
+        run: ctest --preset ${{ matrix.preset }}
+
+      - name: Run examples (${{ matrix.preset }})
+        run: |
+          ./build/${{ matrix.preset }}/example_header
+          ./build/${{ matrix.preset }}/example_module

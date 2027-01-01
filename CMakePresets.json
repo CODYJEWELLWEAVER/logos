@@ -10,13 +10,16 @@
       "name": "base",
       "hidden": true,
       "generator": "Ninja",
-      "binaryDir": "${sourceDir}/build/${presetName}"
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+      }
     },
     {
       "name": "gcc",
       "inherits": "base",
       "displayName": "GCC",
-      "description": "GCC build with C++26 and `import std` (C++ standard modules)",
+      "description": "GCC build (C++26 header + module targets)",
       "cacheVariables": {
         "CMAKE_CXX_COMPILER": "g++"
       }
@@ -25,7 +28,7 @@
       "name": "clang",
       "inherits": "base",
       "displayName": "Clang",
-      "description": "Clang build with C++26 and `import std` (C++ standard modules)",
+      "description": "Clang build (C++26 header + module targets)",
       "cacheVariables": {
         "CMAKE_CXX_COMPILER": "clang++"
       }
@@ -39,6 +42,22 @@
     {
       "name": "clang",
       "configurePreset": "clang"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "gcc",
+      "configurePreset": "gcc",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "clang",
+      "configurePreset": "clang",
+      "output": {
+        "outputOnFailure": true
+      }
     }
   ]
 }
